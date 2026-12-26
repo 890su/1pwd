@@ -1,0 +1,100 @@
+import { BASE, API, MAX_BODY, validId, validPayload, json } from './protocol.js';
+import { page } from './page.js';
+import { CSS } from './styles.js';
+
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+function secure(response, embedded = false) {
+  const headers = new Headers(response.headers);
+  headers.set('Content-Security-Policy', embedded ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self' https:") : CSP);
+  headers.set('Referrer-Policy', 'no-referrer');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  headers.set('Cache-Control', 'no-store');
+  headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  return new Response(response.body, {status: response.status, headers});
+}
+async function readLimited(request) {
+  if (!request.body) throw new Error('body');
+  const reader = request.body.getReader();
+  let length = 0;
+  const chunks = [];
+  while (true) {
+    const {value, done} = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > MAX_BODY) { await reader.cancel(); throw new Error('size'); }
+    chunks.push(value);
+  }
+  const result = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {result.set(chunk, offset); offset += chunk.length;}
+  return JSON.parse(new TextDecoder().decode(result));
+}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const embedded = url.pathname === `${BASE}embed/`;
+    try { return secure(await route(request, env, url), embedded); }
+    catch { return secure(json({error: 'unavailable'}, 503)); }
+  }
+};
+async function route(request, env, url) {
+  if (url.pathname.startsWith(API)) {
+    if (request.method !== 'POST') return json({error: 'method'}, 405);
+    if (request.headers.get('Origin') !== url.origin ||
+        request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({error: 'origin'}, 403);
+    const ip = request.headers.get('CF-Connecting-IP') || 'local';
+    if (!(await env.LIMITER.limit({key: `${url.hostname}:${ip}`})).success) return json({error: 'rate_limit'}, 429);
+    if (url.pathname === API) {
+      let payload;
+      try { payload = await readLimited(request); } catch { return json({error: 'invalid_body'}, 400); }
+      if (!validPayload(payload)) return json({error: 'invalid_body'}, 400);
+      const bytes = crypto.getRandomValues(new Uint8Array(24));
+      const id = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');
+      const stub = env.SECRETS.get(env.SECRETS.idFromName(`${url.hostname}:${id}`));
+      const response = await stub.fetch(new Request('https://internal/create', {method: 'POST', body: JSON.stringify(payload)}));
+      if (!response.ok) return json({error: 'unavailable'}, 503);
+      return json({id, expiresAt: (await response.json()).expiresAt}, 201);
+    }
+    const id = url.pathname.slice(API.length + 1);
+    if (!validId(id) || url.pathname !== `${API}/${id}`) return json({error: 'missing'}, 404);
+    const stub = env.SECRETS.get(env.SECRETS.idFromName(`${url.hostname}:${id}`));
+    return stub.fetch(new Request('https://internal/consume', {method: 'POST'}));
+  }
+  if (!['GET', 'HEAD'].includes(request.method)) return json({error:'method'}, 405);
+  if (url.pathname === '/') return Response.redirect(`${url.origin}${BASE}?lang=en`, 302);
+  if (url.pathname === `${BASE}client.js`) return env.ASSETS.fetch(request);
+  if (url.pathname === `${BASE}styles.css`) return new Response(CSS, {headers:{'Content-Type':'text/css; charset=utf-8'}});
+  const isOpen = url.pathname.startsWith(`${BASE}open/`);
+  if (url.pathname !== BASE && url.pathname !== `${BASE}embed/` && !(isOpen && validId(url.pathname.slice(`${BASE}open/`.length)))) return new Response('Not found', {status:404});
+  return new Response(request.method === 'HEAD' ? null : page(url, isOpen), {headers:{'Content-Type':'text/html; charset=utf-8'}});
+}
+
+// Storage transactions serialize concurrent consumers; delete commits before ciphertext is returned.
+export class Secret {
+  constructor(ctx) { this.ctx = ctx; }
+  async fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (path === '/create') {
+      const p = await request.json();
+      const expiresAt = Date.now() + p.ttl * 1000;
+      const created = await this.ctx.storage.transaction(async tx => {
+        if (await tx.get('payload')) return false;
+        await tx.put('payload', {version:1, iv:p.iv, ciphertext:p.ciphertext, expiresAt});
+        await tx.setAlarm(expiresAt);
+        return true;
+      });
+      return json({expiresAt}, created ? 201 : 409);
+    }
+    if (path !== '/consume') return json({error:'missing'},404);
+    const payload = await this.ctx.storage.transaction(async tx => {
+      const stored = await tx.get('payload');
+      if (!stored) return null;
+      await tx.delete('payload');
+      return stored.expiresAt > Date.now() ? stored : null;
+    });
+    await this.ctx.storage.deleteAlarm();
+    return payload ? json(payload) : json({error:'missing'},404);
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); }
+}

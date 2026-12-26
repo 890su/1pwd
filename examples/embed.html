@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Embed 1pwd on your website</title>
+  <style>
+    :root{font:16px/1.6 system-ui,sans-serif;color:#142e47;background:#edf3f7}body{max-width:900px;margin:40px auto;padding:24px}h1{font-size:36px;line-height:1.15}label{display:block;font-weight:600;margin-top:16px}input,select,textarea,button{box-sizing:border-box;font:inherit;padding:12px;border:1px solid #8ca5b8;border-radius:6px;max-width:100%}input,textarea{width:100%}textarea{min-height:320px;font:14px/1.5 monospace}button{background:#175b85;color:white;margin-top:20px;cursor:pointer}a{color:#175b85}small{display:block;color:#456079}:focus-visible{outline:3px solid #bc650a;outline-offset:3px}#status{min-height:26px}
+  </style>
+</head>
+<body>
+  <p>1pwd / Integration</p>
+  <h1>A one-time handoff on your website.</h1>
+  <p>Use an instance you operate or have permission to embed. This generator runs locally and makes no network requests. It does not host the service for you.</p>
+  <form id="generator">
+    <label for="origin">Your deployed 1pwd origin</label>
+    <input id="origin" type="url" placeholder="https://secrets.example.com" required autocomplete="url">
+    <small>HTTPS origin only. No path, query, credentials or secret links.</small>
+    <label for="language">Widget language</label>
+    <select id="language"><option value="en">English</option><option value="pl">Polski</option><option value="ru">Русский</option><option value="uk">Українська</option></select>
+    <br><button type="submit">Generate embed code</button>
+  </form>
+  <p id="status" role="status"></p>
+  <label for="code">HTML for your website</label>
+  <textarea id="code" readonly spellcheck="false"></textarea>
+  <p>Paste into an HTML block. Keep the receiver page outside the iframe. A separate service origin provides cross-origin isolation; a malicious host page can still replace or overlay the frame.</p>
+  <p><a href="../docs/EMBEDDING.md">Embedding documentation</a> · <a href="https://github.com/890su/1pwd">Source code · MIT</a></p>
+  <script src="embed.js" defer></script>
+</body>
+</html>

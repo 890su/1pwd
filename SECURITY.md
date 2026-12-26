@@ -1,0 +1,39 @@
+# Security model
+
+1pwd is a development release, not independently audited. Do not describe it as “unbreakable”, certified or guaranteed to erase all copies.
+
+## Intended protection
+
+The browser uses the platform Web Crypto API: AES-256-GCM, a random 256-bit per-message key, a random 96-bit IV and the default 128-bit authentication tag. The service stores ciphertext, IV, protocol version and expiry. The key is part of the URL fragment and is not included in API requests. This follows the use of authenticated encryption recommended by the [OWASP Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html).
+
+A fresh random 192-bit opaque record identifier locates the encrypted record. IDs are namespaced by hostname. Successful consumption uses a Durable Object storage transaction to read and delete before returning ciphertext. A storage alarm cleans up unused records; a retrieval also checks expiry so a delayed alarm cannot expose an expired record through the normal API.
+
+## Trust boundaries
+
+- The sender and receiver must trust their devices, browsers and the JavaScript served by the instance operator. XSS, compromised delivery, extensions and malicious operators can expose plaintext or keys.
+- Possession of a complete link is authorization. There is no identity verification, second password, recipient allowlist or proof of human receipt.
+- A link preview that performs a GET does not consume a record. A scanner that actually executes the retrieval action can consume it. Do not promise immunity from every mail scanner.
+- The iframe's same-origin boundary separates a cross-origin parent from its DOM. It does not prevent overlays, deceptive page design or a parent replacing the iframe. A same-origin embedding has no such DOM isolation.
+- Do not put secrets in URL query parameters, analytics, bug reports, session replay, logs, emails to maintainers or sample fixtures.
+- Service requests are same-origin only, with exact Origin and JSON Content-Type checks. No cross-origin API access is enabled. The iframe has no secret-bearing postMessage API.
+- The browser removes the fragment from its address bar after loading the receiver. This does not guarantee removal from prior history, synchronization, clipboard managers or the messaging application used to share it. Refreshing before receipt loses the in-memory key; use the original full link to retry only if it has not been consumed.
+
+## Deletion and delivery
+
+The transactional deletion happens before returning the encrypted record. At most one request can receive it through the ordinary service API. If transport fails after the deletion commits, the secret is lost. No retry queue or receipt backup exists. Ask the sender to send a new secret.
+
+Deletion is from **active storage**, not a physical-erasure promise. Cloudflare SQLite-backed Durable Objects support point-in-time recovery; provider retention may preserve encrypted records after deletion. Review [the provider storage documentation](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and your account's recovery policy. An operator restoring old state may restore a consumed record. Do not restore production secret storage into a publicly reachable service.
+
+Clearing the on-screen text does not clear a system clipboard, memory dumps or a recipient's saved copy. Expiry does not change the password or revoke permissions in the target system.
+
+## Abuse and operations
+
+The application caps request bodies at 16 KiB, text at 8000 UTF-8 bytes in the official client and accepted ciphertext at the corresponding encoded maximum. It rejects unexpected payload fields. Rate limiting is 20 API requests/minute per hostname and IP per Cloudflare location, shared across creation and retrieval. This is an approximate service control, not a strict global quota or complete DDoS/cost defense. Large shared networks may hit the limit. Add provider-level traffic and spending controls for public deployments.
+
+The application does not log secrets or keys and disables Worker observability in its supplied config. Provider request metadata, local development logs and account-level logging may still exist. Review platform and proxy logs; never enable request-body capture on secret endpoints. Never add third-party scripts or session recording to the secret UI.
+
+All responses use `Cache-Control: no-store`, CSP and `Referrer-Policy: no-referrer`. Only the creation embed page allows HTTPS frame ancestors. Receiver pages deny framing. The supplied development UI is `noindex`; search configuration for a future public landing is separate from secret handling.
+
+## Reporting a concern
+
+Do not post live secret links or sensitive reports in public issues. Use the repository's private vulnerability reporting feature if the owner enables it; otherwise contact the operator through a verified private channel. This repository does not invent a security email or promise a response time.
