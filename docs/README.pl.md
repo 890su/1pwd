@@ -14,7 +14,7 @@ Status: wersja rozwojowa, bez niezależnego audytu bezpieczeństwa. Repozytorium
 - Klucz po znaku `#` w linku; API otrzymuje zaszyfrowane dane bez klucza.
 - Ważność: 5 minut, 1 godzina lub 24 godziny.
 - Odbiór po kliknięciu przycisku; samo otwarcie strony nie zużywa linku.
-- Transakcyjne usunięcie rekordu z aktywnego magazynu przy pierwszym odbiorze.
+- Transakcyjny licznik odbiorów i usunięcie rekordu po wyczerpaniu limitu.
 - Interfejs po polsku, angielsku, rosyjsku i ukraińsku.
 - Kompaktowy widżet bez zewnętrznych skryptów i analityki.
 
@@ -54,3 +54,5 @@ Usunięcie dotyczy aktywnego magazynu. Kopie zapasowe i mechanizmy odzyskiwania 
 [MIT](../LICENSE): można samodzielnie hostować, modyfikować, osadzać i wykorzystywać komercyjnie z zachowaniem informacji licencyjnej. Licencja kodu nie daje prawa do cudzej infrastruktury. Dostępna instancja: [890.by](https://890.by/tools/one-time-password/?lang=pl). Adres iframe: `https://890.by/tools/one-time-password/embed/?lang=pl`. Bez wdrożeń na naserwis.pl i itbiz.pl.
 
 Możesz ustawić dodatkowe hasło do otwarcia. Nie trafia do serwera; błędne hasło nie zużywa linku. Przekaż je oddzielnie.
+
+Możesz wybrać 1, 2 lub 3 odbiory; domyślnie jeden. Każde wydanie przez serwer zużywa odbiór, nawet przy utracie połączenia. Rekord jest usuwany po ostatnim odbiorze lub upływie czasu. Po odpowiedzi 429 można ponowić ręcznie bez odświeżania strony.

@@ -3,6 +3,7 @@ const base='/tools/one-time-password/';const api=`${base}api/secrets`;
 const origin='http://127.0.0.1:8787';
 const headers={Origin:origin,'Content-Type':'application/json'};
 const payload={version:1,ttl:300,iv:'a'.repeat(16),ciphertext:'b'.repeat(24)};
+test.beforeEach(async({context},info)=>{await context.setExtraHTTPHeaders({'CF-Connecting-IP':`192.0.2.${info.line%200+1}`});});
 test('real Durable Object permits exactly one of 12 concurrent consumers',async({request})=>{
   const created=await request.post(api,{headers,data:payload});expect(created.status()).toBe(201);
   const {id}=await created.json();
@@ -22,14 +23,39 @@ test('browser encryption round trip, preview and explicit single retrieval',asyn
   await page.goto(`${base}?lang=en`);await page.locator('#secret').fill(plaintext);
   await page.locator('#submit').click();await expect(page.locator('#result')).toBeVisible();
   const link=await page.locator('#link').inputValue();expect(link).toContain('#');
-  expect(Object.keys(posted).sort()).toEqual(['ciphertext','iv','ttl','version']);
+  expect(Object.keys(posted).sort()).toEqual(['ciphertext','iv','maxViews','ttl','version']);
+  expect(posted.maxViews).toBe(1);
   expect(JSON.stringify(posted)).not.toContain(plaintext);
   expect(await page.locator('#secret').inputValue()).toBe('');
   const recipient=await context.newPage();await recipient.goto(link);
   expect(recipient.url()).not.toContain('#');await expect(recipient.locator('#opened')).toBeHidden();
   await recipient.locator('#reveal').click();await expect(recipient.locator('#received')).toHaveValue(plaintext);
   const repeat=await context.newPage();await repeat.goto(link);await repeat.locator('#reveal').click();
-  await expect(repeat.locator('#status')).toContainText('retrieved');
+  await expect(repeat.locator('#status')).toContainText('retrieval limit');
+});
+test('real Durable Object permits exactly three concurrent deliveries when selected',async({request})=>{
+  const isolated={...headers,'CF-Connecting-IP':'192.0.2.202'};
+  const created=await request.post(api,{headers:isolated,data:{...payload,maxViews:3}});expect(created.status()).toBe(201);
+  const {id}=await created.json();const results=await Promise.all(Array.from({length:10},()=>request.post(`${api}/${id}`,{headers:isolated,data:{}})));
+  expect(results.filter(r=>r.status()===200)).toHaveLength(3);expect(results.filter(r=>r.status()===404)).toHaveLength(7);
+  const delivered=await Promise.all(results.filter(r=>r.status()===200).map(r=>r.json()));
+  expect(delivered.map(r=>r.remainingViews).sort()).toEqual([0,1,2]);
+});
+test('three-view UI link delivers three times and the fourth is rejected',async({page,context})=>{
+  await page.goto(`${base}?lang=en`);await page.locator('#secret').fill('Three delivery example');await page.locator('#max-views').selectOption('3');await page.locator('#submit').click();await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#result-views')).toHaveText('3');const link=await page.locator('#link').inputValue();
+  for(const remaining of [2,1,0]){
+    const recipient=await context.newPage();await recipient.goto(link);await recipient.locator('#reveal').click();await expect(recipient.locator('#received')).toHaveValue('Three delivery example');
+    await expect(recipient.locator('#status')).toContainText(remaining>0?`Remaining retrievals: ${remaining}`:'removed');
+  }
+  const fourth=await context.newPage();await fourth.goto(link);await fourth.locator('#reveal').click();await expect(fourth.locator('#status')).toContainText('retrieval limit');
+});
+test('manual retry after 429 preserves the key and does not reload the receiver',async({page,context})=>{
+  await page.goto(`${base}?lang=en`);await page.locator('#secret').fill('Retry example');await page.locator('#submit').click();await expect(page.locator('#result')).toBeVisible();const link=await page.locator('#link').inputValue();
+  const recipient=await context.newPage();let attempts=0;
+  await recipient.route(`**${api}/*`,async route=>{attempts++;if(attempts===1)await route.fulfill({status:429,headers:{'Content-Type':'application/json','Retry-After':'1'},body:'{"error":"rate_limit"}'});else await route.continue();});
+  await recipient.goto(link);await recipient.locator('#reveal').click();await expect(recipient.locator('#status')).toContainText('Too many');
+  await expect(recipient.locator('#reveal')).toBeEnabled();await recipient.locator('#reveal').click();await expect(recipient.locator('#received')).toHaveValue('Retry example');expect(attempts).toBe(2);
 });
 test('receiver pages deny framing; embed allows HTTPS ancestors and preserves language',async({request,page})=>{
   const receiver=await request.get(`${base}open/${'a'.repeat(32)}`);

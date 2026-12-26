@@ -6,7 +6,7 @@
 
 The browser uses the platform Web Crypto API: AES-256-GCM, a random 256-bit per-message key, a random 96-bit IV and the default 128-bit authentication tag. The service stores ciphertext, IV, protocol version and expiry. The key is part of the URL fragment and is not included in API requests. This follows the use of authenticated encryption recommended by the [OWASP Cryptographic Storage Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html).
 
-A fresh random 192-bit opaque record identifier locates the encrypted record. IDs are namespaced by hostname. Successful consumption uses a Durable Object storage transaction to read and delete before returning ciphertext. A storage alarm cleans up unused records; a retrieval also checks expiry so a delayed alarm cannot expose an expired record through the normal API.
+A fresh random 192-bit opaque record identifier locates the encrypted record. IDs are namespaced by hostname. Retrieval uses a Durable Object storage transaction to decrement a 1–3 delivery allowance before returning ciphertext; the default is 1 and the final delivery deletes the record. A storage alarm cleans up unused records; a retrieval also checks expiry so a delayed alarm cannot expose an expired record through the normal API.
 
 ## Trust boundaries
 
@@ -20,7 +20,7 @@ A fresh random 192-bit opaque record identifier locates the encrypted record. ID
 
 ## Deletion and delivery
 
-The transactional deletion happens before returning the encrypted record. At most one request can receive it through the ordinary service API. If transport fails after the deletion commits, the secret is lost. No retry queue or receipt backup exists. Ask the sender to send a new secret.
+The allowance is decremented before returning the encrypted record. At most the selected number of requests (1–3, default 1) can receive it through the ordinary service API, including concurrent requests. Transport failure can spend a retrieval without showing the text; the last such delivery loses the remaining record. The original expiry does not extend after retrieval. No retry queue or receipt backup exists. A 429 is returned before storage access; the browser retains the key and enables a manual retry after Retry-After. Other uncertain network errors are not retried automatically.
 
 Deletion is from **active storage**, not a physical-erasure promise. Cloudflare SQLite-backed Durable Objects support point-in-time recovery; provider retention may preserve encrypted records after deletion. Review [the provider storage documentation](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) and your account's recovery policy. An operator restoring old state may restore a consumed record. Do not restore production secret storage into a publicly reachable service.
 
@@ -49,3 +49,9 @@ The receiver unwraps the message key before requesting the record. An incorrect 
 Before routing or reading a request body, public HTTP GET/HEAD requests receive an empty 308 response pointing to the same path and query over HTTPS. Public HTTP mutations receive 403 without redirection or storage access. Loopback HTTP is allowed for local development only. HTTPS responses, including redirects, assets, forwarded catalogue pages and errors, carry `Strict-Transport-Security: max-age=86400` as an initial rollout policy. No includeSubDomains or preload directive is emitted.
 
 HSTS applies to the hostname after a browser receives the header over a trusted HTTPS connection. It does not by itself protect a user's first ever HTTP request before that policy is learned. Share HTTPS links. Domain preloading and a later longer max-age require a separate domain-wide operational review; application redirects do not claim to eliminate this first-contact limitation.
+
+## Known availability and origin limitations
+
+The record ID is sufficient to request ciphertext and spend the retrieval allowance. The opening password is verified by key unwrapping in the browser, not by server-side authorization. Knowing an ID without its fragment can therefore exhaust its allowance without reading plaintext. Adding a separate server-checked retrieval capability is outstanding work; additional allowed deliveries do not resolve this issue.
+
+The 890.by deployment shares an origin with the main website. Paths do not isolate browser DOM access from a compromised same-origin page. A dedicated origin for the secret interface would reduce this dependency; a matching visual design can still be retained. No full vulnerability audit of the main site is claimed.

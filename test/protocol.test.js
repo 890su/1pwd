@@ -15,6 +15,8 @@ test('short links redirect on the same origin and only retain supported language
 });
 test('reject plaintext, extra fields, invalid TTL and unbounded ciphertext',()=>{
   assert.ok(validPayload(payload));
+  for(const maxViews of [1,2,3])assert.ok(validPayload({...payload,maxViews}));
+  for(const maxViews of [0,4,-1,1.5,'3',null])assert.ok(!validPayload({...payload,maxViews}));
   for (const extra of [{plaintext:'secret'},{ttl:0},{ttl:'300'},{version:2},{iv:'x'},{ciphertext:'a'.repeat(12000)}])
     assert.ok(!validPayload({...payload,...extra}));
   assert.ok(!validId('../secret'));
@@ -44,4 +46,19 @@ test('alarm removes unused records and retrieval deletes before returning',async
   assert.equal(f.data.size,0);assert.equal(f.getAlarm(),null);
   assert.equal((await f.secret.fetch(new Request('https://internal/consume',{method:'POST'}))).status,404);
   f.data.set('payload',payload);await f.secret.alarm();assert.equal(f.data.size,0);
+});
+test('three deliveries keep the original expiry and alarm until the last delivery',async()=>{
+  const f=fixture();
+  await f.secret.fetch(new Request('https://internal/create',{method:'POST',body:JSON.stringify({...payload,maxViews:3})}));
+  const expiry=f.getAlarm();
+  for(const expected of [2,1,0]){
+    const r=await f.secret.fetch(new Request('https://internal/consume',{method:'POST'}));
+    assert.equal(r.status,200);const record=await r.json();assert.equal(record.remainingViews,expected);assert.equal(record.expiresAt,expiry);
+    assert.equal(f.getAlarm(),expected>0?expiry:null);
+  }
+  assert.equal((await f.secret.fetch(new Request('https://internal/consume',{method:'POST'}))).status,404);
+});
+test('429 is returned before storage access and supplies Retry-After',async()=>{
+  const response=await worker.fetch(new Request('https://890.by/tools/one-time-password/api/secrets/id',{method:'POST',headers:{Origin:'https://890.by','Content-Type':'application/json'},body:'{}'}),{LIMITER:{limit:async()=>({success:false})}});
+  assert.equal(response.status,429);assert.equal(response.headers.get('Retry-After'),'60');
 });

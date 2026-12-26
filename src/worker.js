@@ -78,7 +78,9 @@ async function route(request, env, url) {
     if (request.headers.get('Origin') !== url.origin ||
         request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return json({error: 'origin'}, 403);
     const ip = request.headers.get('CF-Connecting-IP') || 'local';
-    if (!(await env.LIMITER.limit({key: `${url.hostname}:${ip}`})).success) return json({error: 'rate_limit'}, 429);
+    if (!(await env.LIMITER.limit({key: `${url.hostname}:${ip}`})).success) {
+      const response=json({error: 'rate_limit'}, 429);response.headers.set('Retry-After','60');return response;
+    }
     if (url.pathname === API) {
       let payload;
       try { payload = await readLimited(request); } catch { return json({error: 'invalid_body'}, 400); }
@@ -88,7 +90,7 @@ async function route(request, env, url) {
       const stub = env.SECRETS.get(env.SECRETS.idFromName(`${url.hostname}:${id}`));
       const response = await stub.fetch(new Request('https://internal/create', {method: 'POST', body: JSON.stringify(payload)}));
       if (!response.ok) return json({error: 'unavailable'}, 503);
-      return json({id, expiresAt: (await response.json()).expiresAt}, 201);
+      return json({id, expiresAt: (await response.json()).expiresAt,maxViews:payload.maxViews??1}, 201);
     }
     const id = url.pathname.slice(API.length + 1);
     if (!validId(id) || url.pathname !== `${API}/${id}`) return json({error: 'missing'}, 404);
@@ -112,7 +114,7 @@ async function route(request, env, url) {
   return new Response(request.method === 'HEAD' ? null : html, {headers:{'Content-Type':'text/html; charset=utf-8'}});
 }
 
-// Storage transactions serialize concurrent consumers; delete commits before ciphertext is returned.
+// Every retrieval decrements the allowance atomically before returning ciphertext.
 export class Secret {
   constructor(ctx) { this.ctx = ctx; }
   async fetch(request) {
@@ -122,7 +124,7 @@ export class Secret {
       const expiresAt = Date.now() + p.ttl * 1000;
       const created = await this.ctx.storage.transaction(async tx => {
         if (await tx.get('payload')) return false;
-        await tx.put('payload', {version:1, iv:p.iv, ciphertext:p.ciphertext, expiresAt});
+        await tx.put('payload', {version:1, iv:p.iv, ciphertext:p.ciphertext, expiresAt,maxViews:p.maxViews??1,remainingViews:p.maxViews??1});
         await tx.setAlarm(expiresAt);
         return true;
       });
@@ -132,10 +134,13 @@ export class Secret {
     const payload = await this.ctx.storage.transaction(async tx => {
       const stored = await tx.get('payload');
       if (!stored) return null;
-      await tx.delete('payload');
-      return stored.expiresAt > Date.now() ? stored : null;
+      const available=stored.remainingViews??1;
+      if(stored.expiresAt<=Date.now() || available<=0){await tx.delete('payload');await tx.deleteAlarm();return null;}
+      const remainingViews=available-1;
+      if(remainingViews===0){await tx.delete('payload');await tx.deleteAlarm();}
+      else await tx.put('payload',{...stored,remainingViews});
+      return {...stored,maxViews:stored.maxViews??1,remainingViews};
     });
-    await this.ctx.storage.deleteAlarm();
     return payload ? json(payload) : json({error:'missing'},404);
   }
   async alarm() { await this.ctx.storage.deleteAll(); }

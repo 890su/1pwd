@@ -7,7 +7,7 @@ Deployed on 2026-12-26 to Cloudflare account hosting the existing 890.by Pages p
 - Embed: https://890.by/tools/one-time-password/embed/?lang=ru
 - Worker: `onepwd-890by`
 - Config: `wrangler.890by.jsonc`
-- Version: `93b182f8-1fb6-4ad1-be34-669b7bdb9f8b`
+- Version: `1f75e479-6576-45b1-914c-786728de6456`
 - Default language: Russian; `?lang=en`, `pl`, `ru`, `uk` supported.
 - Deploy command: `npm run deploy:890by`
 
@@ -45,3 +45,13 @@ Confirmed the old live behavior: HTTP form/embed/script returned 200, HTTP short
 Verified with `node scripts/verify-890by-transport.mjs` using direct HTTP requests with automatic redirects disabled: GET and HEAD receive 308 preserving paths and query strings; HTTP POST receives 403 without redirect. HTTPS forms, embed, script, stylesheet, receiver, API method error, description, catalogue and short-entry redirect carry `Strict-Transport-Security: max-age=86400`. The setting has no includeSubDomains or preload directive. Scope is responses handled by this service Worker; zone-wide SSL settings were not changed.
 
 A fresh Chromium context also followed the HTTP short entry to HTTPS, created an encrypted synthetic secret and retrieved it successfully. The catalogue/filter verification continued to pass. The first-contact limitation of non-preloaded HSTS remains documented in SECURITY.md.
+
+## Retrieval allowance and 429 retry
+
+Deployed version `1f75e479-6576-45b1-914c-786728de6456`: 1–3 server deliveries, default 1, with transactional decrement and deletion on exhaustion. Existing records without count metadata stay single-use. The original expiry and alarm remain intact during partial use.
+
+Local validation: 11 unit tests, 10 browser/runtime tests and a successful build. Browser tests include exactly three successes under concurrent requests, rejection of a fourth UI retrieval, and manual retry after an intercepted 429 while retaining the key. Test clients use isolated local IPs so independent scenarios do not exhaust the shared service limiter.
+
+Live Chromium verification used synthetic text: selected 3, set an opening password, retrieved/decrypted three times and rejected the fourth. A separate live-page check intercepted the first retrieval with a simulated 429/Retry-After=1, then successfully used the same in-memory key for the manual retry. Real transport security checks continued to pass. No live credentials were used.
+
+The review against the older `54c6773` release is evaluated in REVIEW-54c6773.md. ID-only consumption, shared-origin trust and global abuse/cost quotas remain outstanding and are not represented as fixed by the count feature.

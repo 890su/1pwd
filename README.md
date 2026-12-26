@@ -15,8 +15,9 @@
 - Encrypts text in the browser with AES-256-GCM using a fresh key and 96-bit IV for every secret.
 - Keeps the key in the URL fragment (`#…`), outside the HTTP request to the service.
 - Optionally protects opening with a separate password; wrong passwords do not consume the link.
+- Allows 1, 2 or 3 server deliveries; default 1. This is a delivery limit, not a count of distinct people or confirmed readings.
 - Offers expiry after 5 minutes, 1 hour or 24 hours.
-- Removes the encrypted record from active storage when the first retrieval commits. Concurrent retrievals are serialized by a storage transaction.
+- Removes the encrypted record from active storage when the selected retrieval allowance is exhausted. Concurrent retrievals are serialized by a storage transaction.
 - Requires an explicit button click; simply visiting or previewing a link does not retrieve the secret.
 - Provides English, Polish, Russian and Ukrainian interfaces, including errors and receipt messages.
 - Includes a compact iframe view for other websites. No parent-page JavaScript integration, account or domain allowlist is required.
@@ -82,7 +83,7 @@ The iframe is a cross-origin isolation mechanism, not a guarantee about the surr
 
 Anyone with the complete link can retrieve the secret. 1pwd does not identify the recipient. The server does not receive the encryption key through its API, but the service operator controls the JavaScript delivered to browsers: trust in the service and its infrastructure is still required.
 
-“One time” means one successful server-side retrieval transaction, not proof that a human saw the text. A lost response can consume the secret. Deletion covers active application storage; infrastructure backups, point-in-time recovery and retention policies can retain encrypted copies. Browser history, the clipboard, screenshots and recipients' own copies are outside the service's control.
+The default one-time setting means one successful server-side retrieval transaction, not proof that a human saw the text. If 2 or 3 deliveries are selected, the record remains until that allowance is exhausted or expiry. A lost response can consume the secret. Deletion covers active application storage; infrastructure backups, point-in-time recovery and retention policies can retain encrypted copies. Browser history, the clipboard, screenshots and recipients' own copies are outside the service's control.
 
 [Security model](SECURITY.md) · [Protocol](docs/PROTOCOL.md) · [Hosting](docs/HOSTING.md) · [Integration plan](docs/INTEGRATION.md)
 
