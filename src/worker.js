@@ -1,3 +1,4 @@
+import {requireHttps, transportHeaders} from './transport.js';
 import { BASE, API, MAX_BODY, validId, validPayload, json } from './protocol.js';
 import { page } from './page.js';
 import { CSS } from './styles.js';
@@ -34,6 +35,13 @@ async function readLimited(request) {
 }
 export default {
   async fetch(request, env) {
+    const redirect=requireHttps(request);
+    if(redirect)return redirect;
+    try {return transportHeaders(await handleRequest(request,env),request);}
+    catch {return transportHeaders(secure(json({error:'unavailable'},503)),request);}
+  }
+};
+async function handleRequest(request, env) {
     const url = new URL(request.url);
     const embedded = url.pathname === `${BASE}embed/`;
     if (env.SITE_THEME === '890by' && url.pathname === '/tools/') {
@@ -63,8 +71,7 @@ export default {
     if(env.SITE_THEME==='890by' && url.pathname.startsWith('/tools/') && !url.pathname.startsWith(BASE))return fetch(request);
     try { return secure(await route(request, env, url), embedded); }
     catch { return secure(json({error: 'unavailable'}, 503)); }
-  }
-};
+}
 async function route(request, env, url) {
   if (url.pathname.startsWith(API)) {
     if (request.method !== 'POST') return json({error: 'method'}, 405);

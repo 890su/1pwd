@@ -43,3 +43,9 @@ Do not post live secret links or sensitive reports in public issues. Use the rep
 When set, the browser wraps the random message key using AES-256-GCM with a fresh 96-bit IV and a key derived from the opening password using PBKDF2-HMAC-SHA-256 (600000 iterations, random 128-bit salt). The protected fragment carries only the salt, wrapping IV and encrypted message key; the opening password is not sent to the server or included in the link. API protocol v1 and stored ciphertext are unchanged.
 
 The receiver unwraps the message key before requesting the record. An incorrect password fails locally and does not consume the record. Use a long unique passphrase and send it separately: this adds a password dependency, not recipient authentication or a substitute for trusting the service code. Existing unprotected links continue to work. All work uses the platform Web Crypto APIs; no custom cryptographic primitive is implemented.
+
+## HTTPS enforcement
+
+Before routing or reading a request body, public HTTP GET/HEAD requests receive an empty 308 response pointing to the same path and query over HTTPS. Public HTTP mutations receive 403 without redirection or storage access. Loopback HTTP is allowed for local development only. HTTPS responses, including redirects, assets, forwarded catalogue pages and errors, carry `Strict-Transport-Security: max-age=86400` as an initial rollout policy. No includeSubDomains or preload directive is emitted.
+
+HSTS applies to the hostname after a browser receives the header over a trusted HTTPS connection. It does not by itself protect a user's first ever HTTP request before that policy is learned. Share HTTPS links. Domain preloading and a later longer max-age require a separate domain-wide operational review; application redirects do not claim to eliminate this first-contact limitation.

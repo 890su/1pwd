@@ -7,7 +7,7 @@ Deployed on 2026-12-26 to Cloudflare account hosting the existing 890.by Pages p
 - Embed: https://890.by/tools/one-time-password/embed/?lang=ru
 - Worker: `onepwd-890by`
 - Config: `wrangler.890by.jsonc`
-- Version: `5202f73c-c075-41da-a326-9879388698f4`
+- Version: `93b182f8-1fb6-4ad1-be34-669b7bdb9f8b`
 - Default language: Russian; `?lang=en`, `pl`, `ru`, `uk` supported.
 - Deploy command: `npm run deploy:890by`
 
@@ -37,3 +37,11 @@ The Astro source entry is included in `integrations/890.by/1pwd.md` and was also
 The catalogue uses its existing Svelte component with the 1pwd item added to its typed Astro props. The server-rendered fallback card is inside the existing grid; after JavaScript loads, the native component mounts with the extended dataset and handles filters. The renderer adapter reuses the site's published renderer. A future origin build already containing the entry is left untouched.
 
 The `890.by/tools/*` route also handles query-string visits. Other tools continue to forward to Pages. `node scripts/verify-890by-catalog.mjs` verifies `/tools`, `/tools/`, a query-string variant, security and backup filtering, and the no-JavaScript fallback against the published service. Screenshot: `reports/catalog-fixed.png`.
+
+## Transport security correction
+
+Confirmed the old live behavior: HTTP form/embed/script returned 200, HTTP short-entry redirected to another HTTP URL, and HTTPS had no HSTS. Added a pre-routing transport guard and deployed version `93b182f8-1fb6-4ad1-be34-669b7bdb9f8b`.
+
+Verified with `node scripts/verify-890by-transport.mjs` using direct HTTP requests with automatic redirects disabled: GET and HEAD receive 308 preserving paths and query strings; HTTP POST receives 403 without redirect. HTTPS forms, embed, script, stylesheet, receiver, API method error, description, catalogue and short-entry redirect carry `Strict-Transport-Security: max-age=86400`. The setting has no includeSubDomains or preload directive. Scope is responses handled by this service Worker; zone-wide SSL settings were not changed.
+
+A fresh Chromium context also followed the HTTP short entry to HTTPS, created an encrypted synthetic secret and retrieved it successfully. The catalogue/filter verification continued to pass. The first-contact limitation of non-preloaded HSTS remains documented in SECURITY.md.

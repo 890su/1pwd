@@ -32,7 +32,7 @@ Worker observability is disabled by the supplied config. Audit account-level req
 
 Configure provider traffic controls, budgets and notifications for a public endpoint. Rate limiting is approximate and per Cloudflare location; it does not cap total storage spend. Consider documented challenge mechanisms only if public abuse warrants them, without adding third-party trackers to the secret page.
 
-Serve only over HTTPS, avoid redirect chains for receiver links and configure HSTS on the dedicated domain after verifying HTTPS for all relevant paths. Do not cache HTML or API responses in a CDN override. Keep the supplied no-store and CSP headers intact. Do not add analytics, session replay, advertising or third-party scripts to this origin.
+Public HTTP requests are guarded by the application before routing: GET/HEAD redirect to HTTPS, mutations are rejected. HTTPS responses include a starter HSTS policy of max-age=86400. Verify HTTPS for the hostname and review the policy before extending its lifetime. Do not cache HTML or API responses in a CDN override. Keep the supplied no-store and CSP headers intact. Do not add analytics, session replay, advertising or third-party scripts to this origin.
 
 ## Maintenance
 
