@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "onepwd-890by",
+  "account_id": "5354e054d53157bf5b02ce5119d08948",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "890.by/tools/one-time-password/*", "zone_name": "890.by" },
+    { "pattern": "890.by/1", "zone_name": "890.by" },
+    { "pattern": "890.by/1/", "zone_name": "890.by" }
+  ],
+  "vars": { "DEFAULT_LANGUAGE": "ru" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "observability": { "enabled": false },
+  "durable_objects": { "bindings": [{ "name": "SECRETS", "class_name": "Secret" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Secret"] }],
+  "ratelimits": [{ "name": "LIMITER", "namespace_id": "19001890", "simple": { "limit": 20, "period": 60 } }]
+}

@@ -1,13 +1,14 @@
 import {BASE} from './protocol.js';
 import {en, pl, ru, uk} from './locales.js';
-function config(url) {
+function config(url, defaultLanguage = 'en') {
   const requested = url.searchParams.get('lang');
-  const language = ['en','pl','ru','uk'].includes(requested) ? requested : 'en';
+  const fallback = ['en','pl','ru','uk'].includes(defaultLanguage) ? defaultLanguage : 'en';
+  const language = ['en','pl','ru','uk'].includes(requested) ? requested : fallback;
   return {t:({ru, pl, en, uk})[language] || en, brand:'1pwd'};
 }
 const esc = s => String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-export function page(url, open) {
-  const {t,brand} = config(url);
+export function page(url, open, defaultLanguage) {
+  const {t,brand} = config(url, defaultLanguage);
   const title = open ? t.receiveTitle : t.title;
   const embedded = url.pathname.endsWith('/embed/');
   const embedLabel = ({en:'Embed on your website', pl:'Osadź na swojej stronie', ru:'Встроить на свой сайт', uk:'Вбудувати на свій сайт'})[t.lang];

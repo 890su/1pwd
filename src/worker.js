@@ -62,12 +62,18 @@ async function route(request, env, url) {
     return stub.fetch(new Request('https://internal/consume', {method: 'POST'}));
   }
   if (!['GET', 'HEAD'].includes(request.method)) return json({error:'method'}, 405);
+  if (url.pathname === '/1' || url.pathname === '/1/') {
+    const target = new URL(BASE, url.origin);
+    const language = url.searchParams.get('lang');
+    if (['en', 'pl', 'ru', 'uk'].includes(language)) target.searchParams.set('lang', language);
+    return Response.redirect(target.href, 302);
+  }
   if (url.pathname === '/') return Response.redirect(`${url.origin}${BASE}?lang=en`, 302);
   if (url.pathname === `${BASE}client.js`) return env.ASSETS.fetch(request);
   if (url.pathname === `${BASE}styles.css`) return new Response(CSS, {headers:{'Content-Type':'text/css; charset=utf-8'}});
   const isOpen = url.pathname.startsWith(`${BASE}open/`);
   if (url.pathname !== BASE && url.pathname !== `${BASE}embed/` && !(isOpen && validId(url.pathname.slice(`${BASE}open/`.length)))) return new Response('Not found', {status:404});
-  return new Response(request.method === 'HEAD' ? null : page(url, isOpen), {headers:{'Content-Type':'text/html; charset=utf-8'}});
+  return new Response(request.method === 'HEAD' ? null : page(url, isOpen, env.DEFAULT_LANGUAGE), {headers:{'Content-Type':'text/html; charset=utf-8'}});
 }
 
 // Storage transactions serialize concurrent consumers; delete commits before ciphertext is returned.

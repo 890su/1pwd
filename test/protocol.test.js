@@ -2,8 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validPayload, validId } from '../src/protocol.js';
 import { Secret } from '../src/worker.js';
+import worker from '../src/worker.js';
 
 const payload = {version:1,ttl:300,iv:'a'.repeat(16),ciphertext:'b'.repeat(24)};
+test('short links redirect on the same origin and only retain supported languages',async()=>{
+  for (const [path, suffix] of [['/1',''],['/1/',''],['/1?lang=pl','?lang=pl'],['/1?lang=bad&next=https://example.com','']]) {
+    const response = await worker.fetch(new Request(`https://890.by${path}`),{});
+    assert.equal(response.status,302);
+    assert.equal(response.headers.get('Location'),`https://890.by/tools/one-time-password/${suffix}`);
+    assert.equal(response.headers.get('Cache-Control'),'no-store');
+  }
+});
 test('reject plaintext, extra fields, invalid TTL and unbounded ciphertext',()=>{
   assert.ok(validPayload(payload));
   for (const extra of [{plaintext:'secret'},{ttl:0},{ttl:'300'},{version:2},{iv:'x'},{ciphertext:'a'.repeat(12000)}])

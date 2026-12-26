@@ -11,7 +11,8 @@
     "test": "node --test test/*.test.js",
     "test:e2e": "playwright test",
     "check": "wrangler deploy --dry-run --outdir .build",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "deploy:890by": "wrangler deploy --config wrangler.890by.jsonc"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

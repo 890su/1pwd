@@ -6,7 +6,7 @@
 
 1pwd is an open-source tool for sharing passwords and short confidential messages through one-time links. Run your own instance or embed one you trust into any HTTPS website. No account is required to send or retrieve a secret.
 
-**Status:** development release. Not independently security audited. No public hosted instance is included or promised by this repository.
+**Status:** development release. Not independently security audited. A hosted instance is available on [890.by/1](https://890.by/1).
 
 ![1pwd interface in English](docs/images/interface.png)
 
@@ -53,11 +53,11 @@ npm run test:e2e
 4. Authenticate with `npx wrangler login`, then run `npm run deploy` from your own account. Deployment may incur provider charges; check your plan.
 5. Test creation, retrieval, replay rejection and iframe embedding on your HTTPS deployment before inviting users.
 
-This repository does not change or deploy 890.by, naserwis.pl or itbiz.pl.
+The default config deploys an independent instance. The owner-specific `npm run deploy:890by` command uses `wrangler.890by.jsonc` and routes only `890.by/tools/one-time-password/*` and the `/1`, `/1/` entry shortcuts to this service. It does not rebuild the main website. No deployments to naserwis.pl or itbiz.pl are configured.
 
 ## Embed on any HTTPS website
 
-Replace `https://secrets.example.com` with the HTTPS origin of a deployed 1pwd instance you operate or have permission to use. The example domain is a placeholder, not a hosted service.
+To embed the hosted instance, use `https://890.by/tools/one-time-password/embed/?lang=en`. For self-hosting, replace `https://secrets.example.com` with the HTTPS origin of a deployed 1pwd instance you operate or have permission to use. The example domain is a placeholder, not a hosted service.
 
 ```html
 <iframe

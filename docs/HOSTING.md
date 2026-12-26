@@ -13,7 +13,7 @@ Development and deployment dependencies are pinned in `package-lock.json`. Use N
 3. Give this instance a unique rate-limit namespace ID within your account if you want independent counters. A shared namespace can share rate counters with other Workers.
 4. Run `npm ci`, `npm test`, `npm run check` and the browser tests.
 5. Authenticate with `npx wrangler login`. Run `npm run deploy` from the account intended to operate the service.
-6. Configure a dedicated HTTPS custom domain using Cloudflare if required. The provided config initially uses the generated workers.dev domain. No production domains or account IDs are hard-coded.
+6. Configure a dedicated HTTPS custom domain using Cloudflare if required. The provided config initially uses the generated workers.dev domain. The default config has no production domains or account IDs; the separate owner-specific `wrangler.890by.jsonc` is for the hosted 890.by instance.
 7. Test a new non-sensitive message on the actual HTTPS origin: create, preview, retrieve, reject replay, embed from a different HTTPS site. Local tests do not establish production readiness.
 
 The `/` route redirects to `/tools/one-time-password/?lang=en`. All endpoints use that path prefix. If you change it, update server routing, client paths, docs and tests together. Preserve fragment `#…` in user-facing links and never rewrite the key into the query string.
@@ -22,7 +22,7 @@ The `/` route redirects to `/tools/one-time-password/?lang=en`. All endpoints us
 
 Embedding on a different website does not require routing API requests through that website. The browser iframe sends requests directly to the service's own origin. This is the recommended general integration.
 
-If later routing this application under a path on an existing domain, install exact path routes in the correct Cloudflare zone/account and avoid claiming the entire domain. Existing Workers, Pages functions, CSP, caching and logging need to be reviewed first. No such site routing is performed by this project.
+If later routing this application under a path on an existing domain, install exact path routes in the correct Cloudflare zone/account and avoid claiming the entire domain. Existing Workers, Pages functions, CSP, caching and logging need to be reviewed first. The owner-specific 890.by config routes only `890.by/tools/one-time-password/*` plus the `/1` and `/1/` redirects; the generic config does not install site routes.
 
 ## Retention and logging
 
