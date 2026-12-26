@@ -2,7 +2,7 @@
 
 ## Runtime
 
-This version uses Cloudflare Workers, SQLite-backed Durable Objects and a Workers rate-limit binding. No runtime npm libraries, database credentials or application encryption master key are required. The server never needs the per-message encryption key.
+This version uses Cloudflare Workers, SQLite-backed Durable Objects and a Workers rate-limit binding. No database credentials or application encryption master key are required. The bundled catalogue integration uses the entities HTML parser; cryptography uses platform APIs. The server never needs the per-message encryption key.
 
 Development and deployment dependencies are pinned in `package-lock.json`. Use Node.js 22+ and `npm ci`. Do not replace the storage transaction with eventually consistent KV; the one-time retrieval contract depends on atomic deletion.
 

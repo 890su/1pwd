@@ -1,7 +1,8 @@
 import { BASE, API, MAX_BODY, validId, validPayload, json } from './protocol.js';
 import { page } from './page.js';
 import { CSS } from './styles.js';
-import {withSite, aboutPage, TOOL_CARD} from './site-890by.js';
+import {withSite, aboutPage} from './site-890by.js';
+import {catalogProps, CATALOG_CARD} from './catalog.js';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 function secure(response, embedded = false) {
@@ -43,12 +44,23 @@ export default {
       const headers=new Headers(original.headers);headers.delete('ETag');headers.delete('Content-Length');headers.set('Cache-Control','no-cache');
       const response=new Response(html,{status:original.status,headers});
       if(html.includes('href="/tools/1pwd/"'))return response;
-      return new HTMLRewriter().on('h1',{element(element){element.after(TOOL_CARD,{html:true});}}).transform(response);
+      let patched=false;
+      return new HTMLRewriter()
+        .on('astro-island[component-url*="FilteredToolsList"]',{element(element){
+          let props;try{props=catalogProps(element.getAttribute('props'));}catch{return;}
+          element.setAttribute('props',props);
+          element.setAttribute('data-original-renderer',element.getAttribute('renderer-url'));
+          element.setAttribute('renderer-url',`${BASE}catalog-renderer.js`);
+          patched=true;
+        }})
+        .on('astro-island[component-url*="FilteredToolsList"] > div.grid',{element(element){if(patched)element.prepend(CATALOG_CARD,{html:true});}})
+        .transform(response);
     }
     if (env.SITE_THEME === '890by' && url.pathname === '/tools/1pwd/') {
       const response=secure(new Response(aboutPage(),{headers:{'Content-Type':'text/html; charset=utf-8'}}));
       response.headers.delete('X-Robots-Tag');return response;
     }
+    if(env.SITE_THEME==='890by' && url.pathname.startsWith('/tools/') && !url.pathname.startsWith(BASE))return fetch(request);
     try { return secure(await route(request, env, url), embedded); }
     catch { return secure(json({error: 'unavailable'}, 503)); }
   }
@@ -84,7 +96,7 @@ async function route(request, env, url) {
     return Response.redirect(target.href, 302);
   }
   if (url.pathname === '/') return Response.redirect(`${url.origin}${BASE}?lang=en`, 302);
-  if ([`${BASE}client.js`,`${BASE}890by.css`,`${BASE}890by-app.css`,`${BASE}890by-init.js`,`${BASE}890by-menu.js`].includes(url.pathname)) return env.ASSETS.fetch(request);
+  if ([`${BASE}client.js`,`${BASE}890by.css`,`${BASE}890by-app.css`,`${BASE}890by-init.js`,`${BASE}890by-menu.js`,`${BASE}catalog-renderer.js`].includes(url.pathname)) return env.ASSETS.fetch(request);
   if (url.pathname === `${BASE}styles.css`) return new Response(CSS, {headers:{'Content-Type':'text/css; charset=utf-8'}});
   const isOpen = url.pathname.startsWith(`${BASE}open/`);
   if (url.pathname !== BASE && url.pathname !== `${BASE}embed/` && !(isOpen && validId(url.pathname.slice(`${BASE}open/`.length)))) return new Response('Not found', {status:404});

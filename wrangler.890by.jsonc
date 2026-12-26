@@ -9,7 +9,7 @@
   "routes": [
     { "pattern": "890.by/tools/one-time-password/*", "zone_name": "890.by" },
     { "pattern": "890.by/tools/1pwd/*", "zone_name": "890.by" },
-    { "pattern": "890.by/tools/", "zone_name": "890.by" },
+    { "pattern": "890.by/tools/*", "zone_name": "890.by" },
     { "pattern": "890.by/1", "zone_name": "890.by" },
     { "pattern": "890.by/1/", "zone_name": "890.by" }
   ],

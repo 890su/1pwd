@@ -7,7 +7,7 @@ Deployed on 2026-12-26 to Cloudflare account hosting the existing 890.by Pages p
 - Embed: https://890.by/tools/one-time-password/embed/?lang=ru
 - Worker: `onepwd-890by`
 - Config: `wrangler.890by.jsonc`
-- Version: `5c727dd1-4a13-4830-acbe-30eb2e1bba01`
+- Version: `5202f73c-c075-41da-a326-9879388698f4`
 - Default language: Russian; `?lang=en`, `pl`, `ru`, `uk` supported.
 - Deploy command: `npm run deploy:890by`
 
@@ -31,3 +31,9 @@ The standalone 890.by page uses a snapshot of the published site navigation and 
 An optional opening password wraps the message key in the browser. Tested live with incorrect and correct passwords: an incorrect password did not consume the link; the correct one decrypted the synthetic message. The password itself is absent from the link and API payload. See SECURITY.md and PROTOCOL.md for parameters and limits.
 
 The Astro source entry is included in `integrations/890.by/1pwd.md` and was also added locally to the main site's content collection. The Worker avoids adding a duplicate catalogue card if a future Pages build already contains that link. The existing main-site worktree contains unrelated changes, so it was not rebuilt or bulk-committed.
+
+## Catalogue correction
+
+The catalogue uses its existing Svelte component with the 1pwd item added to its typed Astro props. The server-rendered fallback card is inside the existing grid; after JavaScript loads, the native component mounts with the extended dataset and handles filters. The renderer adapter reuses the site's published renderer. A future origin build already containing the entry is left untouched.
+
+The `890.by/tools/*` route also handles query-string visits. Other tools continue to forward to Pages. `node scripts/verify-890by-catalog.mjs` verifies `/tools`, `/tools/`, a query-string variant, security and backup filtering, and the no-JavaScript fallback against the published service. Screenshot: `reports/catalog-fixed.png`.
