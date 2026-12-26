@@ -41,6 +41,19 @@ test('receiver pages deny framing; embed allows HTTPS ancestors and preserves la
   await page.goto(`${base}embed/?lang=pl`);await expect(page.locator('html')).toHaveAttribute('lang','pl');
   await expect(page.locator('#create')).toBeVisible();
 });
+test('opening password stays in the browser and a wrong password does not consume the link',async({page,context})=>{
+  let consumption=0;
+  context.on('request',r=>{if(r.method()==='POST'&&r.url().includes(api+'/'))consumption++;});
+  await page.goto(`${base}?lang=en`);await page.locator('#secret').fill('Protected synthetic message');
+  await page.locator('#opening-password').fill('Example opening passphrase 2026');
+  await page.locator('#submit').click();await expect(page.locator('#result')).toBeVisible();
+  const link=await page.locator('#link').inputValue();expect(link).toContain('#p1.');expect(link).not.toContain('Example');
+  const recipient=await context.newPage();await recipient.goto(link);
+  await recipient.locator('#open-password').fill('wrong');await recipient.locator('#reveal').click();
+  await expect(recipient.locator('#status')).toContainText('Incorrect');expect(consumption).toBe(0);
+  await recipient.locator('#open-password').fill('Example opening passphrase 2026');await recipient.locator('#reveal').click();
+  await expect(recipient.locator('#received')).toHaveValue('Protected synthetic message');expect(consumption).toBe(1);
+});
 test('all four locales fit mobile and desktop and load without script errors',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   for (const lang of ['en','pl','ru','uk']) for(const width of [320,768,1280,1920]) {
@@ -63,6 +76,7 @@ test('a different HTTPS website can embed and create a one-byte secret',async({p
   const browserErrors=[];page.on('console',message=>{if(message.type()==='error')browserErrors.push(message.text());});
   await context.route(`${service}/**`,async route=>{
     const incoming=route.request();const forwardedHeaders={...incoming.headers()};
+    forwardedHeaders['cf-connecting-ip']='192.0.2.77';
     if(forwardedHeaders.origin) forwardedHeaders.origin=origin;
     const response=await request.fetch(incoming.url().replace(service,origin),{
       method:incoming.method(),headers:forwardedHeaders,data:incoming.postDataBuffer() || undefined

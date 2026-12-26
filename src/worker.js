@@ -1,8 +1,9 @@
 import { BASE, API, MAX_BODY, validId, validPayload, json } from './protocol.js';
 import { page } from './page.js';
 import { CSS } from './styles.js';
+import {withSite, aboutPage, TOOL_CARD} from './site-890by.js';
 
-const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
 function secure(response, embedded = false) {
   const headers = new Headers(response.headers);
   headers.set('Content-Security-Policy', embedded ? CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self' https:") : CSP);
@@ -34,6 +35,20 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const embedded = url.pathname === `${BASE}embed/`;
+    if (env.SITE_THEME === '890by' && url.pathname === '/tools/') {
+      const forwarded=new Request(request);
+      forwarded.headers.delete('If-None-Match');forwarded.headers.delete('If-Modified-Since');
+      const original=await fetch(forwarded);
+      const html=await original.text();
+      const headers=new Headers(original.headers);headers.delete('ETag');headers.delete('Content-Length');headers.set('Cache-Control','no-cache');
+      const response=new Response(html,{status:original.status,headers});
+      if(html.includes('href="/tools/1pwd/"'))return response;
+      return new HTMLRewriter().on('h1',{element(element){element.after(TOOL_CARD,{html:true});}}).transform(response);
+    }
+    if (env.SITE_THEME === '890by' && url.pathname === '/tools/1pwd/') {
+      const response=secure(new Response(aboutPage(),{headers:{'Content-Type':'text/html; charset=utf-8'}}));
+      response.headers.delete('X-Robots-Tag');return response;
+    }
     try { return secure(await route(request, env, url), embedded); }
     catch { return secure(json({error: 'unavailable'}, 503)); }
   }
@@ -69,11 +84,13 @@ async function route(request, env, url) {
     return Response.redirect(target.href, 302);
   }
   if (url.pathname === '/') return Response.redirect(`${url.origin}${BASE}?lang=en`, 302);
-  if (url.pathname === `${BASE}client.js`) return env.ASSETS.fetch(request);
+  if ([`${BASE}client.js`,`${BASE}890by.css`,`${BASE}890by-app.css`,`${BASE}890by-init.js`,`${BASE}890by-menu.js`].includes(url.pathname)) return env.ASSETS.fetch(request);
   if (url.pathname === `${BASE}styles.css`) return new Response(CSS, {headers:{'Content-Type':'text/css; charset=utf-8'}});
   const isOpen = url.pathname.startsWith(`${BASE}open/`);
   if (url.pathname !== BASE && url.pathname !== `${BASE}embed/` && !(isOpen && validId(url.pathname.slice(`${BASE}open/`.length)))) return new Response('Not found', {status:404});
-  return new Response(request.method === 'HEAD' ? null : page(url, isOpen, env.DEFAULT_LANGUAGE), {headers:{'Content-Type':'text/html; charset=utf-8'}});
+  let html=page(url, isOpen, env.DEFAULT_LANGUAGE);
+  if(env.SITE_THEME==='890by'&&!url.pathname.endsWith('/embed/'))html=withSite(html);
+  return new Response(request.method === 'HEAD' ? null : html, {headers:{'Content-Type':'text/html; charset=utf-8'}});
 }
 
 // Storage transactions serialize concurrent consumers; delete commits before ciphertext is returned.

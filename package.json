@@ -4,7 +4,9 @@
   "license": "MIT",
   "description": "Embeddable, multilingual one-time secret sharing with browser-side encryption.",
   "repository": "github:890su/1pwd",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
@@ -12,10 +14,12 @@
     "test:e2e": "playwright test",
     "check": "wrangler deploy --dry-run --outdir .build",
     "deploy": "wrangler deploy",
-    "deploy:890by": "wrangler deploy --config wrangler.890by.jsonc"
+    "deploy:890by": "wrangler deploy --config wrangler.890by.jsonc",
+    "sync:890by": "node scripts/sync-890by-shell.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
+    "parse5": "8.1.1",
     "wrangler": "4.177.0"
   }
 }

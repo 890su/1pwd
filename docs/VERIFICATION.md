@@ -4,8 +4,8 @@ Verified against the development Worker with Node.js 22 on Windows. These result
 
 | Command | Result |
 | --- | --- |
-| `npm test` | 3 tests passed: request schema, expiry without alarm delivery, deletion and cleanup |
-| `npm run test:e2e` | 6 tests passed in Chromium |
+| `npm test` | 4 tests passed: request schema, expiry without alarm delivery, deletion and cleanup |
+| `npm run test:e2e` | 7 tests passed in Chromium |
 | `npm run check` | Worker and assets bundled successfully; no deployment |
 | `npm audit --audit-level=low` | 0 vulnerabilities reported by npm at verification time |
 
@@ -21,3 +21,5 @@ Browser tests cover:
 Local screenshots are written to `reports/`. The repository includes an English interface preview in `docs/images/interface.png`. No actual credentials are used.
 
 Actual HTTPS deployment, provider retention settings, public abuse controls, all browser engines, assistive-technology testing and production integration remain deployment-specific checks. No Lighthouse, SEO traffic, WCAG certification or field performance score is claimed.
+
+The added tests cover short-entry redirects and password-protected links, including retry after an incorrect password without consuming the record. Production checks also cover the branded sidebar, mobile menu, theme preference and responsive layout.

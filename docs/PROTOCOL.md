@@ -45,3 +45,7 @@ GET requests to the API return `405`. GET/HEAD receiver-page requests only rende
 | 503 | Storage, binding or other internal failure; no details leaked |
 
 Use the official iframe for third-party website integration. This API is not a cross-origin plaintext submission API.
+
+## Password-protected fragment
+
+The optional client-side form is `#p1.SALT.WRAP_IV.WRAPPED_KEY`. SALT encodes 16 random bytes (22 base64url characters), WRAP_IV encodes 12 random bytes (16 characters), WRAPPED_KEY encodes the 32-byte message key plus its 16-byte AES-GCM tag (64 characters). All fields are unpadded base64url. The wrapping AES-256-GCM key uses Web Crypto PBKDF2-HMAC-SHA-256 with 600000 iterations. The receiver unwraps before calling the consume endpoint, so a wrong opening password leaves the record available. Nothing is added to the server payload. Existing raw-key fragments remain compatible.

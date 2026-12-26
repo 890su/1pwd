@@ -7,11 +7,11 @@ Deployed on 2026-12-26 to Cloudflare account hosting the existing 890.by Pages p
 - Embed: https://890.by/tools/one-time-password/embed/?lang=ru
 - Worker: `onepwd-890by`
 - Config: `wrangler.890by.jsonc`
-- Version: `1623a5dd-471e-4aff-999d-27e43697b996`
+- Version: `5c727dd1-4a13-4830-acbe-30eb2e1bba01`
 - Default language: Russian; `?lang=en`, `pl`, `ru`, `uk` supported.
 - Deploy command: `npm run deploy:890by`
 
-Only the tool path and exact `/1`, `/1/` shortcuts are routed to this Worker. No DNS changes or rebuild of the existing Pages site were performed. The main page and tools catalogue returned HTTP 200 after deployment.
+The tool path, `/tools/1pwd/` description page, `/tools/` catalogue and exact `/1`, `/1/` shortcuts are routed to this Worker. The catalogue forwards the published Pages response and adds a project card; the rest of the site is unchanged. No DNS changes or rebuild of the existing Pages site were performed. The main page and tools catalogue returned HTTP 200 after deployment.
 
 Verified against the actual HTTPS deployment in Chromium using synthetic text:
 
@@ -22,4 +22,12 @@ Verified against the actual HTTPS deployment in Chromium using synthetic text:
 - Render all four languages without JavaScript errors.
 - Create a secret inside an iframe on a simulated unrelated HTTPS host, using the live 890.by service. The parent cannot read the iframe DOM; the resulting link opens the standalone receiver and decrypts correctly.
 
-The deployed UI retains its existing noindex policy. Host-site SEO landing, catalogue links, analytics and deployments to other brands are not part of this release. See SECURITY.md for retention and trust limits; these deployment checks are not an independent security audit.
+The deployed UI retains its existing noindex policy. The description page is indexable and linked from the catalogue; secret pages remain noindex. Analytics and deployments to other brands are not part of this release. See SECURITY.md for retention and trust limits; these deployment checks are not an independent security audit.
+
+## Site appearance and optional password
+
+The standalone 890.by page uses a snapshot of the published site navigation and styles, including the right sidebar, mobile menu and `890by_theme` preference. `npm run sync:890by` refreshes these assets from the published site; review the resulting changes before deployment. No site analytics or unrelated runtime scripts are copied. The generic application and iframe retain the independent design.
+
+An optional opening password wraps the message key in the browser. Tested live with incorrect and correct passwords: an incorrect password did not consume the link; the correct one decrypted the synthetic message. The password itself is absent from the link and API payload. See SECURITY.md and PROTOCOL.md for parameters and limits.
+
+The Astro source entry is included in `integrations/890.by/1pwd.md` and was also added locally to the main site's content collection. The Worker avoids adding a duplicate catalogue card if a future Pages build already contains that link. The existing main-site worktree contains unrelated changes, so it was not rebuilt or bulk-committed.

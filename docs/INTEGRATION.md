@@ -1,6 +1,6 @@
 # Integration status
 
-The service is deployed on [890.by](https://890.by/tools/one-time-password/) through a dedicated Worker route. The short address [890.by/1](https://890.by/1) redirects to the tool. The existing Pages site is not rebuilt. Russian is the default language; all four languages and the public embed route are available. No deployments to naserwis.pl or itbiz.pl have been performed. Host-site SEO landing and catalogue navigation work remain separate.
+The service is deployed on [890.by](https://890.by/tools/one-time-password/) through a dedicated Worker route. The short address [890.by/1](https://890.by/1) redirects to the tool. The existing Pages site is not rebuilt. Russian is the default language; all four languages and the public embed route are available. No deployments to naserwis.pl or itbiz.pl have been performed. A dedicated description page at `/tools/1pwd/` and a catalogue card are published; standalone secret UI uses the site navigation and styles.
 
 ## Candidate host pages
 

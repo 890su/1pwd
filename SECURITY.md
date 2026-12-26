@@ -11,7 +11,7 @@ A fresh random 192-bit opaque record identifier locates the encrypted record. ID
 ## Trust boundaries
 
 - The sender and receiver must trust their devices, browsers and the JavaScript served by the instance operator. XSS, compromised delivery, extensions and malicious operators can expose plaintext or keys.
-- Possession of a complete link is authorization. There is no identity verification, second password, recipient allowlist or proof of human receipt.
+- Possession of a complete link is authorization. There is no identity verification, recipient allowlist or proof of human receipt. An optional opening password can protect the key in the URL fragment.
 - A link preview that performs a GET does not consume a record. A scanner that actually executes the retrieval action can consume it. Do not promise immunity from every mail scanner.
 - The iframe's same-origin boundary separates a cross-origin parent from its DOM. It does not prevent overlays, deceptive page design or a parent replacing the iframe. A same-origin embedding has no such DOM isolation.
 - Do not put secrets in URL query parameters, analytics, bug reports, session replay, logs, emails to maintainers or sample fixtures.
@@ -37,3 +37,9 @@ All responses use `Cache-Control: no-store`, CSP and `Referrer-Policy: no-referr
 ## Reporting a concern
 
 Do not post live secret links or sensitive reports in public issues. Use the repository's private vulnerability reporting feature if the owner enables it; otherwise contact the operator through a verified private channel. This repository does not invent a security email or promise a response time.
+
+## Optional opening password
+
+When set, the browser wraps the random message key using AES-256-GCM with a fresh 96-bit IV and a key derived from the opening password using PBKDF2-HMAC-SHA-256 (600000 iterations, random 128-bit salt). The protected fragment carries only the salt, wrapping IV and encrypted message key; the opening password is not sent to the server or included in the link. API protocol v1 and stored ciphertext are unchanged.
+
+The receiver unwraps the message key before requesting the record. An incorrect password fails locally and does not consume the record. Use a long unique passphrase and send it separately: this adds a password dependency, not recipient authentication or a substitute for trusting the service code. Existing unprotected links continue to work. All work uses the platform Web Crypto APIs; no custom cryptographic primitive is implemented.

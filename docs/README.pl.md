@@ -52,3 +52,5 @@ Usunięcie dotyczy aktywnego magazynu. Kopie zapasowe i mechanizmy odzyskiwania 
 ## Licencja
 
 [MIT](../LICENSE): można samodzielnie hostować, modyfikować, osadzać i wykorzystywać komercyjnie z zachowaniem informacji licencyjnej. Licencja kodu nie daje prawa do cudzej infrastruktury. Dostępna instancja: [890.by](https://890.by/tools/one-time-password/?lang=pl). Adres iframe: `https://890.by/tools/one-time-password/embed/?lang=pl`. Bez wdrożeń na naserwis.pl i itbiz.pl.
+
+Możesz ustawić dodatkowe hasło do otwarcia. Nie trafia do serwera; błędne hasło nie zużywa linku. Przekaż je oddzielnie.

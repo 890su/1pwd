@@ -46,6 +46,11 @@
     return r.json();
   }
   if (!crypto.subtle || !window.isSecureContext) {status(t.unsupported); document.querySelectorAll('button').forEach(b=>b.disabled=true); return;}
+  const passwordError=({en:'Incorrect or missing opening password. The link has not been consumed.',ru:'Неверный пароль для открытия. Ссылка не использована.',pl:'Nieprawidłowe hasło do otwarcia. Link nie został zużyty.',uk:'Неправильний пароль для відкриття. Посилання не використано.'})[document.documentElement.lang] || 'Incorrect opening password.';
+  async function passwordKey(password,salt) {
+    const material=await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveKey']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  }
   let fragment = location.hash.slice(1);
   // Keep the key only in this page's memory; reloading cannot reopen a consumed secret.
   if (fragment) history.replaceState(null, '', location.pathname + location.search);
@@ -60,22 +65,40 @@
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM',iv}, key, plaintext);
       const raw = await crypto.subtle.exportKey('raw',key);
+      let linkKey=encode(new Uint8Array(raw));
+      const password=$('opening-password').value;
+      if(password){
+        const salt=crypto.getRandomValues(new Uint8Array(16));const wrapIv=crypto.getRandomValues(new Uint8Array(12));
+        const wrappingKey=await passwordKey(password,salt);
+        const wrapped=await crypto.subtle.encrypt({name:'AES-GCM',iv:wrapIv},wrappingKey,raw);
+        linkKey=`p1.${encode(salt)}.${encode(wrapIv)}.${encode(new Uint8Array(wrapped))}`;
+      }
       const record = await post(api,{version:1,ttl:Number($('ttl').value),iv:encode(iv),ciphertext:encode(new Uint8Array(ciphertext))});
-      $('link').value = `${location.origin}${base}open/${record.id}?lang=${document.documentElement.lang}#${encode(new Uint8Array(raw))}`;
+      $('link').value = `${location.origin}${base}open/${record.id}?lang=${document.documentElement.lang}#${linkKey}`;
       $('expires').textContent = new Date(record.expiresAt).toLocaleString(document.documentElement.lang);
-      $('secret').value = ''; $('result').hidden = false; status(t.ready); $('link').focus();
+      $('secret').value = ''; $('opening-password').value=''; $('result').hidden = false; status(t.ready); $('link').focus();
     } catch (e) {status(e.message || t.error);} finally {button.disabled = false;}
   });
   const id = location.pathname.slice(`${base}open/`.length);
-  if ($('reveal') && !/^[A-Za-z0-9_-]{43}$/.test(fragment)) {status(t.invalid); $('reveal').disabled = true;}
+  const protectedLink=/^p1\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{16}\.[A-Za-z0-9_-]{64}$/.test(fragment);
+  if(protectedLink && $('password-prompt'))$('password-prompt').hidden=false;
+  if ($('reveal') && !protectedLink && !/^[A-Za-z0-9_-]{43}$/.test(fragment)) {status(t.invalid); $('reveal').disabled = true;}
   $('reveal')?.addEventListener('click',async () => {
     $('reveal').disabled = true; status('');
     let consumed = false;
     try {
-      const key = await crypto.subtle.importKey('raw',decode(fragment),{name:'AES-GCM'},false,['decrypt']);
+      let rawKey;
+      if(protectedLink){
+        try {
+          const [,salt,wrapIv,wrapped]=fragment.split('.');
+          const wrappingKey=await passwordKey($('open-password').value,decode(salt));
+          rawKey=await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(wrapIv)},wrappingKey,decode(wrapped));
+        }catch {status(passwordError);$('reveal').disabled=false;return;}
+      } else rawKey=decode(fragment);
+      const key = await crypto.subtle.importKey('raw',rawKey,{name:'AES-GCM'},false,['decrypt']);
       const record = await post(`${api}/${id}`,{}); consumed = true;
       const clear = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(record.iv)}, key, decode(record.ciphertext));
-      $('received').value = new TextDecoder().decode(clear); fragment = '';
+      $('received').value = new TextDecoder().decode(clear); fragment = ''; if($('open-password'))$('open-password').value=''; if($('password-prompt'))$('password-prompt').hidden=true;
       $('opened').hidden = false; $('received').focus(); status(t.received);
     } catch(e) {status(consumed ? t.decrypt : (e.message || t.error));}
     // A failed network response may follow a committed deletion; never retry automatically.
@@ -88,6 +111,6 @@
   }
   $('clear')?.addEventListener('click',()=>{$('received').value='';$('opened').hidden=true;status('');});
   window.addEventListener('pagehide',()=>{
-    fragment=''; for (const id of ['secret','link','received']) if ($(id)) $(id).value='';
+    fragment=''; for (const id of ['secret','link','received','opening-password','open-password']) if ($(id)) $(id).value='';
   });
 })();
